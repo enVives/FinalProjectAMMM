@@ -1,0 +1,4 @@
+inputData: "project.1.dat"
+solutionFile: "project.1.sol"
+solver: "Greedy" #Options: Greedy and GRASP
+localSearch: true
