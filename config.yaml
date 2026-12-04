@@ -1,4 +1,5 @@
-inputData: "project.1.dat"
-solutionFile: "project.1.sol"
+inputData: "project.3.dat"
+solutionFile: "project.3.sol"
 solver: "Greedy" #Options: Greedy and GRASP
 localSearch: true
+endTime: 60 #seconds
