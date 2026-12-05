@@ -75,12 +75,13 @@ subject to {
     
     //STARTS OF A TASK
     
-    y[1] >= s[1] - 0;
+    y[1] >= s[1];
     
     // IF s[n-1] = 0 and s[n] = 1 then y[n] = 1
     forall(n in Nperiods : n>1){
-      y[n] >= s[n] * (1 - s[n-1]);
-      y[n] <= s[n] * (1 - s[n-1]);
+      y[n] >= s[n] - s[n-1];
+	  y[n] <= s[n];
+	  y[n] <= 1 - s[n-1];
     }
 	
 	//MINIMUM PROFIT THRESHOLD

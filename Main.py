@@ -1,5 +1,6 @@
 import sys
 import yaml
+from localSearchN3 import localSearch
 
 class Main:
 
@@ -11,6 +12,8 @@ class Main:
             algorithm = self.config["solver"]
             if algorithm == "Greedy":
                 if self.config["localSearch"]:
+                    solver = localSearch(self.config) #solució de prova
+                    solver.solve()
                     return
                 else:
                     return
