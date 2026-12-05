@@ -1,6 +1,6 @@
 import sys
 import yaml
-from localSearch import localSearch
+from localSearchN3 import localSearch
 
 class Main:
 
