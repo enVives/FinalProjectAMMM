@@ -16,7 +16,7 @@ class InstanceGenerator:
         t = 0
         total_profit = 0
 
-        e = np.random.geometric(0.4,n)
+        e = np.minimum(np.random.geometric(0.4, n), 10) #maximum 10 energy
 
         for i in range(n):
             profit = random.randint(1,9)
