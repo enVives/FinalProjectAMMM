@@ -23,12 +23,14 @@ class InstanceGenerator:
             total_profit += profit
             p.append(profit)
 
-        p = ''.join(str(p).split(',')) # we remove the commas
-
         t = round(self.config["T"] * total_profit)
 
         dir_list = os.listdir("InstanceGeneration/instances/")
         filename = "instance."+str(len(dir_list))
+        
+        p_str = " ".join(map(str, p))
+        e_str = " ".join(map(str, e.tolist()))
+
 
         with open("InstanceGeneration/instances/"+filename+".dat","w",encoding="utf-8") as file:
             file.write("\n")
@@ -37,8 +39,8 @@ class InstanceGenerator:
             file.write("U = "+str(self.config["U"])+";\n")
             file.write("T = "+str(t)+";\n")
             file.write("\n")
-            file.write("P = "+str(p)+";\n")
-            file.write("E = "+str(e)+";\n")
+            file.write("P = ["+p_str+"];\n")
+            file.write("E = ["+e_str+"];")
         return
 
 if __name__ == '__main__':

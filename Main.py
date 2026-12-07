@@ -13,22 +13,28 @@ class Problem:
         #We must read the input file to get each parametre
 
         with open(self.config["inputData"], "r", encoding="utf-8") as inp:
-            input_lines = inp.readlines()
+            input_lines = inp.read()
         with open(self.config["solutionFile"], "r", encoding="utf-8") as inp:
-            solution_lines = inp.readlines()
+            solution_lines = inp.read()
 
         self.input = {}
+
         
-        for i in input_lines:
-            line = i.split(";")
-            if(len(line) > 1):
-                key,value = line[0].split("=")
-                key = key.strip() # some of them had a space at the end, so we remove it
-                if key[0] not in ("P", "E"):
-                    self.input[key] = int(value)
-                else:
-                    value = list(map(int,value.strip("[] ").split(" ")))
-                    self.input[key[0]] = value
+        for i in input_lines.split(";"):
+
+            line = i.strip()
+
+            if not line or "=" not in line:
+                continue
+
+            key,value = line.split("=",1)
+            key = key.strip() # some of them had a space at the end, so we remove it
+
+            if key[0] not in ("P", "E"):
+                self.input[key] = int(value.strip())
+            else:
+                value = list(map(int,value.strip("[] \n\r").split()))
+                self.input[key[0]] = value
 
         self.n = self.input['N']
         self.l = self.input['L']
