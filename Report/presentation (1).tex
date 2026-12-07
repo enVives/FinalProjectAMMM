@@ -1,0 +1,265 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usecolortheme{default}
+\usepackage{lmodern,amsmath,amssymb,booktabs,graphicx,algorithmic}
+\definecolor{navy}{HTML}{173B55}\definecolor{teal}{HTML}{007F79}
+\setbeamercolor{structure}{fg=navy}\setbeamercolor{frametitle}{bg=navy,fg=white}\setbeamercolor{title}{fg=white,bg=navy}\setbeamercolor{block title}{bg=navy,fg=white}\setbeamercolor{block body}{bg=navy!5}\setbeamertemplate{navigation symbols}{}
+\newcommand{\E}{\mathcal E}\newcommand{\Pp}{\mathcal P}
+\title{AMMM Final Project}
+\author{Wassim Ouadie, Pere Joan Vives, Mohammad Javad Etemadian}
+\institute{Universitat Polit\`ecnica de Catalunya}
+\date{December 2026}
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+\begin{frame}{Problem and solution representation}
+\begin{columns}[T]
+\column{.55\textwidth}
+\begin{itemize}
+\item $N$ periods; machine ON or OFF.
+\item ON: profit $P_i$, energy $E_i$.
+\item Every maximal ON sequence must have length $L$ to $U$; sequences are separated by at least one OFF period.
+\item OFF before and after the horizon; profit at least $T$.
+\end{itemize}
+\column{.40\textwidth}
+\begin{block}{Goal}Minimize total energy while satisfying every constraint.\end{block}
+\[S=\{(1,2),(4,6)\}\]
+\centering
+\colorbox{teal!25}{1}\,\colorbox{teal!25}{1}\,\colorbox{gray!20}{0}\,\colorbox{teal!25}{1}\,\colorbox{teal!25}{1}\,\colorbox{teal!25}{1}
+\par\medskip Inclusive ON intervals; output one pair per line.
+\end{columns}
+\end{frame}
+
+\begin{frame}[shrink=6]{Part A | Parameters and Variables of the ILP}
+
+\textbf{Model parameters:}
+\begin{itemize}
+    \item $N$: Number of time periods.
+    \item $L$: Minimum number of consecutive ON periods after activation.
+    \item $U$: Maximum number of consecutive ON periods.
+    \item $T$: Minimum profit required.
+    \item $P_n$: Profit obtained during period $n$.
+    \item $E_n$: Energy consumption during period $n$.
+\end{itemize}
+
+\vspace{0.2cm}
+
+\textbf{Decision variables:}
+\begin{itemize}
+    \item $s_n \in \{0,1\}$: Binary variable that equals 1 if the machine is ON during period $n$, and 0 otherwise.
+    \item $y_n \in \{0,1\}$: Binary variable that equals 1 if the machine switches from OFF to ON during period $n$, and 0 otherwise.
+\end{itemize}
+
+\vspace{0.2cm}
+
+\textbf{Objective function:}
+\begin{align*}
+    \min \quad & z
+\end{align*}
+
+\textbf{Energy consumption constraint:}
+\begin{align*}
+    z \geq \sum_{n=1}^{N} E_n s_n
+\end{align*}
+
+\end{frame}
+
+
+
+\begin{frame}[shrink=6]{Part A | Constraints}
+
+\small
+
+\begin{align*}
+\min\quad & z\\
+\text{s.t.}\quad
+&z\geq \sum_{n=1}^{N} E_n s_n \\
+&\sum_{n=1}^{N}P_n s_n\geq T \\
+&\sum_{j=n}^{n+L-1}s_j\geq Ly_n
+&&n=1,\ldots,N-L+1\\
+&\sum_{j=n}^{n+U}s_j\leq U
+&&n=1,\ldots,N-U\\
+&s_n\leq s_{n-1}
+&&n=1,\ldots,N\\
+&y_n\geq s_n-s_{n-1}
+&&n=1,\ldots,N\\
+&s_0=s_{N+1}=0\\
+&s_n,y_n\in\{0,1\}
+&&n=1,\ldots,N
+\end{align*}
+
+\end{frame}
+
+
+
+\begin{frame}{Part B | Greedy construction}
+\begin{columns}[T]
+\column{.48\textwidth}
+\small $S'$ is the schedule after applying candidate $c$ to $S$.
+\[R(S)=T-\Pp(S)\]
+\[\Delta E=\E(S')-\E(S)\]
+\[\Delta P=\Pp(S')-\Pp(S)\]
+\[\boxed{q(c,S)=\frac{\Delta E}{\min(\Delta P,R(S))}}\]
+\small Add a valid run or extend one endpoint; require $\Delta P>0$. Lower score is better.
+\column{.49\textwidth}
+\small\textbf{Pseudocode}
+\begin{algorithmic}
+\STATE $S\gets\varnothing$
+\WHILE{$\Pp(S)<T$}
+\STATE Generate structurally valid candidates $C$ with $\Delta P>0$
+\IF{$C=\varnothing$} \RETURN failure \ENDIF
+\STATE Select minimum-score $c$ (ties: larger gain, then interval order)
+\STATE Apply $c$ to $S$
+\ENDWHILE
+\RETURN $S$
+\end{algorithmic}
+\end{columns}
+\end{frame}
+\begin{frame}[shrink=5]{Part B | Best-improving Local Search}
+\begin{columns}[T]
+\column{.53\textwidth}
+\small\textbf{Four neighborhood operators}
+\begin{itemize}
+\item Delete a run.
+\item Shrink either endpoint by one.
+\item Shift a run by one period.
+\item Replace neighboring runs $(a,b),(c,d)$ by a run anchored at $a$ or $d$, length $L\le h\le\min(U,d-a+1)$.
+\end{itemize}
+\[\E(Q)<\E(S),\quad Q\text{ feasible}\]
+\column{.44\textwidth}
+\small\textbf{Pseudocode}
+\begin{algorithmic}
+\STATE $S\gets$ Greedy solution
+\IF{construction failed} \RETURN failure \ENDIF
+\REPEAT
+\STATE $B\gets S$
+\FOR{each neighbor $Q$}
+\IF{$Q$ feasible and $\E(Q)<\E(B)$}
+\STATE $B\gets Q$
+\ENDIF
+\ENDFOR
+\IF{$B=S$} \RETURN $S$ \ENDIF
+\STATE $S\gets B$
+\UNTIL{termination}
+\end{algorithmic}
+\end{columns}
+\end{frame}
+\begin{frame}[shrink=8]{Part B | GRASP and restricted candidate list}
+\begin{columns}[T]
+\column{.48\textwidth}
+\small
+\[q_{\min}=\min_{c\in C}q(c,S)\]
+\[q_{\max}=\max_{c\in C}q(c,S)\]
+\[\tau=q_{\min}+\alpha(q_{\max}-q_{\min})\]
+\[\mathrm{RCL}=\{c\in C:q(c,S)\le\tau\}\]
+\begin{itemize}\item $\alpha=0$: best scores only.\item $\alpha=1$: all eligible candidates.\item Uniform sampling from RCL.\end{itemize}
+\column{.49\textwidth}
+\small\textbf{Pseudocode}
+\begin{algorithmic}
+\STATE $B\gets$ none
+\FOR{$k=1,\ldots,K$}
+\STATE $S\gets\varnothing$
+\WHILE{$\Pp(S)<T$}
+\STATE Generate and score candidates
+\IF{$C=\varnothing$} \STATE Mark failure; break \ENDIF
+\STATE Build RCL; sample and apply $c$
+\ENDWHILE
+\IF{construction succeeded}
+\STATE $S\gets\mathrm{LocalSearch}(S)$
+\STATE Update $B$ if energy improves
+\ENDIF
+\ENDFOR
+\RETURN $B$
+\end{algorithmic}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}[shrink=6]{Part C | Random Instance Generation}
+
+\begin{columns}[T]
+
+\column{.48\textwidth}
+
+\begin{block}{Instance Generator}
+\small
+A \texttt{config.yaml} file defines the parameters for each instance. Only $N$ changes between executions.
+
+\textbf{Energy consumption:}
+\begin{align*}
+X_n &\sim \operatorname{Geom}(0.4)\\
+E_n &= \min(X_n,10)
+\end{align*}
+
+\textbf{Profit:}
+\begin{align*}
+P_n &\sim \operatorname{Uniform}\{1,\ldots,9\}
+\end{align*}
+
+\textbf{Fixed parameters:}
+\[
+L=2,\quad U=5,\quad T=0.5\sum_{n=1}^{N}P_n
+\]
+
+\end{block}
+\column{.49\textwidth}
+
+\small
+\centering
+\begin{tabular}{r|r|r}
+\toprule
+Instance & $N$ & $T$ factor\\
+\midrule
+0  & 10   & 0.5\\
+1  & 20   & 0.5\\
+2  & 30   & 0.5\\
+3  & 40   & 0.5\\
+4  & 50   & 0.5\\
+5  & 75   & 0.5\\
+6  & 100  & 0.5\\
+7  & 150  & 0.5\\
+8  & 200  & 0.5\\
+9  & 300  & 0.5\\
+10 & 500  & 0.5\\
+11 & 750  & 0.5\\
+12 & 1000 & 0.5\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.15cm}
+\footnotesize
+$L=2$ and $U=5$ for all instances.
+
+\end{columns}
+\end{frame}
+
+
+
+
+\begin{frame}{Part C | Tuning the construction phase}
+\small Six instances ($N=100,200,300$), five repetitions per value; no Local Search. 570 verified constructions.
+\begin{columns}[T]
+\column{.49\textwidth}\centering\includegraphics[width=\linewidth,height=.47\textheight,keepaspectratio]{figures/coarse.png}
+\column{.49\textwidth}\centering\includegraphics[width=\linewidth,height=.47\textheight,keepaspectratio]{figures/fine.png}
+\end{columns}
+\[D_{\rm tune}=100\frac{E-E_{\rm best}}{E_{\rm best}}\qquad\boxed{\alpha=0.002}\]
+\small Lowest fine-grid mean excess: 1.14\%. Separate reference per instance and sweep.
+\end{frame}
+\begin{frame}[shrink=10]{Part D | Performance comparison}
+\small Same hardware and instances; Greedy/LS once; GRASP mean of 3 runs, 10 iterations each ($\alpha=.002$). Warm heuristic times, checker excluded.
+\begin{columns}[T]
+\column{.50\textwidth}\centering\includegraphics[width=\linewidth,height=.47\textheight,keepaspectratio]{figures/time_vs_N.png}
+\column{.50\textwidth}\centering\includegraphics[width=\linewidth,height=.47\textheight,keepaspectratio]{figures/quality_vs_N.png}
+\end{columns}
+\[D_H=100\frac{E_H-E_C}{E_C}\qquad\text{Speedup}=t_C/t_H\]
+\small CPLEX logs display 0.01\% gap near termination; deviations are relative to its incumbent, not exact optimality gaps.
+\end{frame}
+\begin{frame}[shrink=5]{Conclusions | Largest instance: 192,000 periods}
+\begin{center}\begin{tabular}{lrrr}\toprule Method&Energy&Time (s)&Deviation\\\midrule CPLEX&4,426,323&1,270.15&0\%\\Greedy&4,562,259&0.839&3.07\%\\\textbf{Greedy+LS}&\textbf{4,538,232}&\textbf{2.509}&\textbf{2.53\%}\\GRASP (mean)&4,544,567&20.639&2.67\%\\\bottomrule\end{tabular}\end{center}
+\begin{itemize}
+\item Greedy+LS: best tested heuristic quality, $506\times$ faster than CPLEX at largest size.
+\item GRASP did not beat deterministic LS under this tuning and budget.
+\item 3 CPLEX and 15 heuristic final solutions passed checker; separate run-separation check.
+\item Limitations: one instance per size, limited stochastic repetitions, hardware-specific timings.
+\end{itemize}
+\end{frame}
+\end{document}
