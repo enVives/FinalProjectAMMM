@@ -19,8 +19,7 @@ range Lperiods = 0..L-1;
 
 //>>>>>>>>>>>>>>>>
 
-dvar boolean s[Nperiods]; //ON = 1 and OFF = 0
-dvar boolean y[Nperiods]; //At which period the machine starts running?
+dvar boolean s[0..N+1]; //ON = 1 and OFF = 0
 dvar float+ z;
 //<<<<<<<<<<<<<<<<
 
@@ -75,15 +74,9 @@ subject to {
     
     //STARTS OF A TASK
     
-    y[1] >= s[1];
+    s[0] == 0;
+    s[N+1] == 0;
     
-    // IF s[n-1] = 0 and s[n] = 1 then y[n] = 1
-    forall(n in Nperiods : n>1){
-      y[n] >= s[n] - s[n-1];
-	  y[n] <= s[n];
-	  y[n] <= 1 - s[n-1];
-    }
-	
 	//MINIMUM PROFIT THRESHOLD
     sum(n in Nperiods)
       P[n] * s[n] >= T;
@@ -96,7 +89,7 @@ subject to {
 	//MINIMUM NUMBER OF ON'S
 	forall(n in Nperiods)
 	  sum(m in Lperiods: m+n <= N)
-	    s[m+n] >= L * y[n]; // the sum of m only matters if we are at the start of a running
+	    s[m+n] >= L * (s[n] - s[n-1]); // the sum of m only matters if we are at the start of a running
 	    
 	
 	//MINIMIXE THE SUM OF ENERGY COST
