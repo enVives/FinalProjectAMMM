@@ -154,12 +154,32 @@ def local_search(problem, runs):
 
 
 def grasp(problem, alpha, iterations, seed):
-    rng = random.Random(seed)
+
+    if seed is not None:
+     rng = random.Random(seed)
+    else:
+        rng = random.Random()
+
     best = None
+    best_energy = float("inf")
+
     for i in range(iterations):
-        runs = local_search(problem, construct(problem, alpha, rng))
-        if runs is not None and (best is None or sum(map(problem.energy,runs)) < sum(map(problem.energy,best))):
-            best = runs
+        solution = construct(problem, alpha, rng)
+
+        if solution is None:
+            continue
+
+        solution = local_search(problem, solution)
+
+        if solution is None:
+            continue
+
+        energy = sum(problem.energy(r) for r in solution)
+
+        if energy < best_energy:
+            best = solution
+            best_energy = energy
+
     return best
 
 
@@ -168,8 +188,8 @@ def run(config):
         algorithm = config["solver"]
         problem = Problem(config)
 
-        start = perf_counter()
         if algorithm == "Greedy":
+            start = perf_counter()
             solution =  construct(problem, alpha=0.0, rng=None)
             if config["localSearch"]:
                 solution = local_search(problem, solution)
@@ -178,11 +198,16 @@ def run(config):
                     print("Solution found:", solution)
                 
         else: #GRASP CASEa
-            solution = grasp(problem, config["alpha"], config["iterations"], config["seed"])
+            for seed in config["seeds"]:
+                start = perf_counter()
+                solution = grasp(problem, config["alpha"], config["iterations"], seed)
+                end = perf_counter()-start
+                print(f'Energy={sum(map(problem.energy,solution))}, Profit={sum(map(problem.profit,solution))}, Seconds={end:.6f}')
 
-        end = perf_counter()-start
-        print(f'Energy={sum(map(problem.energy,solution))}, Profit={sum(map(problem.profit,solution))}, Seconds={end:.6f}')
-        return 0
+        if algorithm == "Greedy":
+            end = perf_counter()-start
+            print(f'Energy={sum(map(problem.energy,solution))}, Profit={sum(map(problem.profit,solution))}, Seconds={end:.6f}')
+            return 0
     
     except Exception as e:
         print('Exception:', e)

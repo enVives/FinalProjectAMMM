@@ -4,7 +4,9 @@
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage{float}
+\usepackage{lmodern,amsmath,amssymb,booktabs,graphicx,xcolor,algorithmic,fancyhdr,hyperref}
 
+\newcommand{\E}{\mathcal E}\newcommand{\Pp}{\mathcal P}
 
 \lstdefinestyle{datfile}{
     basicstyle=\ttfamily\small,
@@ -118,7 +120,6 @@ And the following decision variables:
 
 \begin{itemize}
     \item $s_n \in \{0,1\}$: Binary variable that indicates when the machine is ON (1) or OFF (0) during the period $n$.
-    \item $y_n \in \{0,1\}$: Binary variable that indicates when the machine switches from OFF to ON in the period $n$. Every time there's this switch from inactivity to activity, $y_n$ takes the value 1, and 0 otherwise.
 \end{itemize}
 
 The cost function could be described as follows:
@@ -137,19 +138,11 @@ It has the objective of minimizing the total energy consumption across every per
 
 \subsection{Constraints}
 
-The first constraint was created to ensure that the variable $y_n$ indicates whenever the machine is turned on after being off in the previous period. Therefore, we were trying to satisfy the following condition:
+The first constraint was created to ensure that the machine was OFF before the planning horizon starts and is also OFF immediately after the planning horizon ends.
 
 \begin{align*}
-    if \ s_n == 1 \ and \ s_{n-1} == 0 \ then \ y_n = 1.
-\end{align*}
-
-this expression was transformed as follows in order to make it linear for OPL:
-
-\begin{align*}
-y_1 &\geq s_1 \\
-y_n &\geq s_n \ - \ s_{n-1} && \forall n=2,\ldots,N\\
-y_n &\leq s_n && \forall n=2,\ldots,N\\
-y_n &\leq 1\ -\ s_{n-1} && \forall n=2,\ldots,N
+s_0 &= 0 \\
+s_{N+1} &= 0
 \end{align*}
 
 The next constraint ensures that the minimum profit threshold $T$ is reached.
@@ -161,25 +154,102 @@ The next constraint ensures that the minimum profit threshold $T$ is reached.
 To guarantee that the machine is not turned on for more than $U$ consecutive periods, the following constraint was created:
 
 \begin{align*}
-\sum_{m=0}^{U} s_{n+m} \leq U
+\sum_{\substack{m=0 \ n+m \leq N}}^{U} s_{n+m} \leq U
 \qquad \forall n=1,\ldots,N
 \end{align*}
 
 which ensures that every interval of size $U+1$ has less or equal $U$ periods where the machine is ON.
 
-The final constraint guarantees that whenever the machine is turned ON, it remains ON for an interval of $L$ periods:
+Finally, the minimum run length constraint guarantees that whenever the machine switches from OFF to ON, it remains ON for at least $L$ consecutive periods.
+
+Since the machine was initially OFF, a new run starts whenever $s_n-s_{n-1}=1$. Therefore, the constraint can be formulated as:
 
 \begin{align*}
-\sum_{m=0}^{L-1} s_{n+m} \geq L * y_n
+\sum_{\substack{m=0 \ n+m \leq N}}^{L-1} s_{n+m}
+\geq L \cdot (s_n-s_{n-1})
 \qquad \forall n=1,\ldots,N
 \end{align*}
 
 
 
-
 \section{Greedy constructive algorithm}
+
+Represent a schedule by an ordered list $S=((a_1,b_1),\ldots,(a_k,b_k))$, where $1\le a_j\le b_j\le N$, $L\le b_j-a_j+1\le U$, and $a_{j+1}\ge b_j+2$. These conditions enforce run length and at least one OFF period between runs. Define
+\[\Pp(S)=\sum_{(a,b)\in S}\sum_{i=a}^b P_i,\qquad \E(S)=\sum_{(a,b)\in S}\sum_{i=a}^b E_i.\]
+A constructive candidate $c$ adds a new admissible interval or extends an existing interval by one period at either endpoint, preserving structural feasibility. Let $S'$ denote the resulting partial schedule. Its incremental energy and profit are $\Delta E=\E(S')-\E(S)$ and $\Delta P=\Pp(S')-\Pp(S)$. While the remaining profit $R(S)=T-\Pp(S)>0$, retain candidates with $\Delta P>0$ and score them by
+\begin{equation}q(c,S)=\frac{\Delta E}{\min\{\Delta P,R(S)\}}.\label{greedy}\end{equation}
+The denominator caps the useful profit at the amount still required; surplus profit cannot artificially improve the candidate's score. Lower scores are preferred. Ties favor larger profit gains and then a deterministic interval ordering. The candidate set and scores are updated after each selection.\\
+
+\textbf{Algorithm 1: Greedy construction}
+\begin{algorithmic}[1]
+\STATE $S\gets\varnothing$
+\WHILE{$\Pp(S)<T$}
+\STATE $C\gets$ structurally valid additions and extensions with $\Delta P>0$
+\IF{$C=\varnothing$} \RETURN failure \ENDIF
+\STATE $c\gets\arg\min_{c\in C}q(c,S)$ (apply tie-breaking rule)
+\STATE Apply $c$ to $S$
+\ENDWHILE
+\RETURN $S$
+\end{algorithmic}
+
+Each accepted move adds at least one ON period and increases profit, so construction terminates. Failure means that the selected partial schedule cannot be completed by the available moves; it is not a proof of instance infeasibility.
+
+For the supplied first instance, Greedy selects $(1,2)$ (energy 3, profit 10), then $(5,6)$ (additional energy 6, profit 9). The resulting energy is 9 and profit is 19. This feasible solution is worse than the known energy-8 solution, motivating an improvement phase.
+
+
 \section{Local search procedure}
+
+Local Search starts from a feasible schedule and considers a neighborhood $\mathcal N(S)$ defined by four operators. For an interval $(a,b)$ or two consecutive intervals $(a,b),(c,d)$ in the ordered list, the operators are:
+\begin{center}\begin{tabular}{p{.23\linewidth}p{.66\linewidth}}\toprule Move&Description\\\midrule Delete&Remove one interval entirely.\\Shrink&Replace $(a,b)$ with $(a+1,b)$ or $(a,b-1)$.\\Shift&Replace $(a,b)$ with $(a-1,b-1)$ or $(a+1,b+1)$.\\Two-to-one&Replace adjacent list entries $(a,b),(c,d)$ by $(a,a+h-1)$ or $(d-h+1,d)$ for $L\le h\le\min(U,d-a+1)$.\\\bottomrule\end{tabular}\end{center}
+All resulting schedules must satisfy structural constraints and $\Pp(S')\ge T$. The fourth operator is a replacement, not necessarily a full merger across the gap. It permits alternatives inaccessible through a single endpoint change. The neighborhood is problem-specific rather than prescribed by the course.
+
+The best-improving strategy chooses a feasible neighbor of minimum energy and accepts it only if its energy is strictly lower than that of the current schedule:
+\[S^*\in\arg\min\{\E(Q):Q\in\mathcal N(S),\ Q\text{ feasible}\}.\]
+\textbf{Algorithm 2: Local Search}
+\begin{algorithmic}[1]
+\REPEAT
+\STATE $B\gets S$
+\FOR{each $Q\in\mathcal N(S)$}
+\IF{$Q$ is feasible and $\E(Q)<\E(B)$}
+\STATE $B\gets Q$
+\ENDIF
+\ENDFOR
+\IF{$\E(B)\ge\E(S)$} \RETURN $S$ \ENDIF
+\STATE $S\gets B$
+\UNTIL{termination}
+\end{algorithmic}
+Greedy+LS first invokes Algorithm 1 and, if successful, applies Algorithm 2. Strict improvement and a finite solution space guarantee termination at a local optimum, not necessarily a global optimum.
+
+In the six-period example, replacing $(1,2),(5,6)$ with $(1,4)$ reduces energy from 9 to 8, preserves the minimum profit of 14 and respects both duration bounds. The energy saving is $1/9\approx11.1\%$.
+
 \section{GRASP algorithm}
+
+Greedy Randomized Adaptive Search Procedure combines randomized construction with Local Search and repeats this process to explore different starting solutions. For the current candidate set $C$, define
+\begin{align}
+q_{\min}&=\min_{c\in C}q(c,S),&q_{\max}&=\max_{c\in C}q(c,S),\\
+\tau&=q_{\min}+\alpha(q_{\max}-q_{\min}),&\alpha&\in[0,1],\\
+\mathrm{RCL}&=\{c\in C:q(c,S)\le\tau\}.
+\end{align}
+A candidate is sampled uniformly from the restricted candidate list. With $\alpha=0$, only minimum-score candidates enter the list (ties may be randomized); with $\alpha=1$, all eligible candidates enter. The list is recomputed as the partial solution changes.
+
+\textbf{Algorithm 3: GRASP}
+\begin{algorithmic}[1]
+\STATE $B\gets$ none
+\FOR{$k=1,\ldots,K$}
+\STATE $S\gets\varnothing$
+\WHILE{$\Pp(S)<T$}
+\STATE Generate eligible candidates $C$ and evaluate $q(c,S)$
+\IF{$C=\varnothing$} \STATE Mark construction failed; break \ENDIF
+\STATE Compute $q_{\min},q_{\max},\tau$ and RCL
+\STATE Sample $c$ uniformly from RCL; apply $c$ to $S$
+\ENDWHILE
+\IF{construction succeeded}
+\STATE $S\gets\mathrm{LocalSearch}(S)$
+\IF{$B$ is none or $\E(S)<\E(B)$} \STATE $B\gets S$ \ENDIF
+\ENDIF
+\ENDFOR
+\RETURN $B$ (or failure if no feasible construction succeeded)
+\end{algorithmic}
 
 \section{Instance Generation}
 
@@ -241,70 +311,239 @@ Each instance generated is presented in the Table \ref{tab:instances}.
         \hline
         12 & 1000 & 2 & 5 & 0.5 \\
         \hline
+        13 & 1500 & 2 & 5 & 0.5 \\
+        \hline
     \end{tabular}
     \caption{Characteristics of the generated instances}
 \end{table}
 
+\section{GRASP Tunning}
+
+The objective this section is to tune the $\alpha$ parameter of the GRASP algorithm to identify the value that provides the best trade-off between solution quality and computational time.
+
+To do this, we tested different values of $\alpha$ between 0.1 and 1 in increments of 0.1. Two different instances were used with sizes $N = 500$ and $N = 1000$. For each combination we kept the average and best energy along with the average time. The number of iterations of each execution was 20. We believed this value was a good compromise between obtaining good results quality-wise, and keeping computational time manageable.
+
+\begin{table}[H]
+\centering
+\small
+\label{tab:grasp_tuning}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+$N$ & $\alpha$ & Average Energy & Best Energy & Average Time (s) \\
+\hline
+500  & 0.1 & 375.60  & 366  & 15.179  \\
+\hline
+500  & 0.2 & 394.20	  & 383 & 20.169  \\
+\hline
+500  & 0.3 & 398.40 & 384 & 20.067 \\
+\hline
+500  & 0.4 & 407,00	 & 393 & 20,906 \\
+\hline
+500  & 0.5 & 405,40	 & 401 & 21,430 \\
+\hline
+500  & 0.6 & 402,80	 & 390 & 21,012 \\
+\hline
+500  & 0.7 & 392,20	 & 383 & 21,082 \\
+\hline
+500  & 0.8 & 399,60	 & 390 & 21,458 \\
+\hline
+500  & 0.9 & 404,00	 & 399 & 220,937 \\
+\hline
+500  & 1.0 & 391,40	 & 381	 & 21,312 \\
+\hline
+1000 & 0.1 & 776,20 & 770 & 124,001 \\
+\hline
+1000 & 0.2 & 810,00 & 798 & 148,626 \\
+\hline
+1000 & 0.3 & 800,40	 & 784 & 156,239 \\
+\hline
+1000 & 0.4 & 805,20 & 782 & 158,656 \\
+\hline
+1000 & 0.5 & 816,40 & 801 & 155,870 \\
+\hline
+1000 & 0.6 & 812,40 & 807 & 154,679 \\
+\hline
+1000 & 0.7 & 814,80 & 796 & 157,286 \\
+\hline
+1000 & 0.8 & 807,60 & 793 & 156,476 \\
+\hline
+1000 & 0.9 & 808,20 & 794 & 159,403 \\
+\hline
+1000 & 1.0 & 797.20	& 783 & 158.686 \\
+\hline
+\end{tabular}
+\caption{GRASP parameter tuning for different instance sizes.}
+\end{table}
+
+The results show that smaller values of $\alpha$ minimize the energy consumption better, this is true for both instances. For $N=500$, it achieves an average energy consumption of 375.60 and a best energy consumption of 366. And for $N=1000$, the average and best energy consumptions are 776.20 and 770, respectively.
+
+Regarding computational time, $\alpha=0.1$ also achieves the lowest average execution time for both instance sizes, it requires 15.179 seconds for $N=500$ and 124.001 seconds for $N=1000$.
+
+In conclusion, the value $\alpha = 0.1$ was used for the comparison between heuristics, which will be presented in the following section.
+
 \section{Results and comparisons}
 
-In particular, the parameter $T$ has the input value $0.5$ because we wanted the minimum profit threshold to be at least 50\% of the total profit given by the parameter $P$.
+For each model, each instance was executed 5 times. The average energy and time was kept. In the case of GRASP, the number of iterations was 20 for each execution and $\alpha$ was 0.1. The following equation was used to calculate the gap between our heuristics and the CPLEX model.
 
-\begin{table}[ht]
+\begin{equation}
+\text{Gap}(\%) =
+\frac{E_{\text{heuristic}} - E_{\text{CPLEX}}}
+{E_{\text{CPLEX}}} \times 100
+\end{equation}
+
+\begin{table}[H]
     \centering
-    \begin{tabular}{|c|c|c|c|c}
+    \begin{tabular}{|c|c|c|}
         \hline
-        $N$ & Energy & Profit & Time \\
+        $N$ & Average Energy & Time \\
         \hline
-        10 & 4 & 24 & 0,0007 \\
+        10 & 4.00 & 0.0125 \\
         \hline
-        20 & 12 & 40 & 0.010 \\
+        20 & 12.00 & 0.007 \\
         \hline
-        30 & 22 & 85 & 0.017 \\
+        30 & 22.00 & 0.0130 \\
         \hline
-        40 & 27 & 101 & 0.073 \\
+        40 & 27.00 & 0.0015 \\
         \hline
-        50 & 26 & 132 & 0.044 \\
+        50 & 26.00 & 0.0014 \\
         \hline
-        75 & 38 & 169 & 0.01 \\
+        75 & 38.00 & 0.005 \\
         \hline
-        100 & 48 & 259 & 0.02 \\
+        100 & 48.00 & 0.01 \\
         \hline
-        150 & 86 & 378 & 0.023 \\
+        150 & 86.00 & 0.02 \\
         \hline
-        200 & 112 & 514 & 0.105 \\
+        200 & 112.00 & 0.02 \\
+        \hline
+        300 & 159.00 & 0.01 \\
         \hline
     \end{tabular}
     \caption{Results obtained in CPLEX.}
     \label{tab:resultats_cplex}
 \end{table}
 
-\begin{table}[ht]
+\begin{table}[H]
     \centering
-    \begin{tabular}{|c|c|c|c|c}
+    \begin{tabular}{|c|c|c|c|c|c|c|}
         \hline
-        $N$ & Energy & Profit & Time \\
+        & \multicolumn{3}{c|}{Average Energy} & \multicolumn{3}{c|}{Average Time (s)} \\
         \hline
-        10 & 4 & 24 & 0.000429 \\
+        $N$ & Greedy & Greedy + LS & GRASP & Greedy & Greedy + LS & GRASP \\
         \hline
-        20 & 12 & 40 & 0.000379 \\
+        10   & 4.00   & 4.00   & 4.00   & 0.000429 & 0.000175 & 0.002 \\
         \hline
-        30 & 22 & 85 & 0.017 \\
+        20   & 12.00  & 12.00  & 12.60  & 0.000379 & 0.000452 & 0.007 \\
         \hline
-        40 & 27 & 101 & 0.073 \\
+        30   & 22.00  & 22.00  & 22.00  & 0.001234 & 0.000766 & 0.020 \\
         \hline
-        50 & 26 & 132 & 0.044 \\
+        40   & 28.00  & 27.00  & 27.60  & 0.001758 & 0.002371 & 0.031 \\
         \hline
-        75 & 38 & 169 & 0.01 \\
+        50   & 27.00  & 26.00  & 27.20  & 0.002824 & 0.002158 & 0.049 \\
         \hline
-        100 & 48 & 259 & 0.02 \\
+        75   & 39.00  & 39.00  & 51.00  & 0.004029 & 0.004757 & 0.141 \\
         \hline
-        150 & 86 & 378 & 0.023 \\
+        100  & 49.00  & 48.00  & 57.80  & 0.009530 & 0.009732 & 0.223 \\
         \hline
-        200 & 112 & 514 & 0.105 \\
+        150  & 87.00  & 87.00  & 95.60  & 0.017155 & 0.017079 & 0.515 \\
+        \hline
+        200  & 113.00 & 113.00 & 136.40 & 0.026080 & 0.035799 & 1.182 \\
+        \hline
+        300  & 161.00 & 161.00 & 220.80 & 0.060084 & 0.058337 & 3.921 \\
+        \hline
+        500  & 276.00 & 276.00 & 369.00 & 0.167233 & 0.174381 & 14.671 \\
+        \hline
+        750  & 388.00 & 387.00 & 562.80 & 0.443324 & 0.552975 & 51.061 \\
+        \hline
+        1000 & 544.00 & 544.00 & 777.20 & 0.690922 & 0.778347 & 124.628 \\
+        \hline
+        1500 & 839.00 & 839.00 & 1232.60 & 1.741952 & 2.009579 & 432.214 \\
         \hline
     \end{tabular}
-    \caption{Solutions for greedy.}
-    \label{tab:resultats_cplex}
+    \caption{Comparison of the three heuristic algorithms in terms of average energy and execution time.}
+    \label{tab:heuristics_comparison}
 \end{table}
+
+Overall, Greedy and Greedy with Local Search achieve the best results in terms of energy consumption while maintaining very short execution times. GRASP performs worse in both aspects, especially as the problem size increases. Therefore, in our experiments, the simpler heuristic algorithms prove to be more effective than GRASP.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|c|}
+        \hline
+        $N$ & Greedy Gap (\%) & Greedy + LS Gap (\%) & GRASP Gap (\%) \\
+        \hline
+        10  & 0.00  & 0.00  & 0.00 \\
+        \hline
+        20  & 0.00  & 0.00  & 5.00 \\
+        \hline
+        30  & 0.00  & 0.00  & 0.00 \\
+        \hline
+        40  & 3.70  & 0.00  & 2.22 \\
+        \hline
+        50  & 3.85  & 0.00  & 4.62 \\
+        \hline
+        75  & 2.63  & 2.63  & 34.21 \\
+        \hline
+        100 & 2.08  & 0.00  & 20.42 \\
+        \hline
+        150 & 1.16  & 1.16  & 11.16 \\
+        \hline
+        200 & 0.89  & 0.89  & 21.79 \\
+        \hline
+        300 & 1.26  & 1.26  & 38.87 \\
+        \hline
+    \end{tabular}
+    \caption{Percentage gap of the heuristic algorithms compared to CPLEX.}
+    \label{tab:gap_comparison}
+\end{table}
+
+Our image of CPLEX didn't allow for executions with $N>300$, so the comparison between heuristics used the instances that had up to that value.
+
+The results show that the Greedy algorithm obtains solutions very close to the CPLEX ones, there's a maximum gap of 3.85\%. Greedy with Local Search performs equally or better, obtaining the same solution as CPLEX in several instances. However, for some larger instances, its results remain above the CPLEX solutions.
+
+On the other hand, GRASP obtains significantly larger gaps, particularly for instances with more than 50 periods.
+
+Moreover, because of the random aspect of GRASP, we were interested in keeping the standard deviation obtained in the 5 executions, which is presented in the Table \ref{tab:grasp_results}.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|c|}
+        \hline
+        $N$ & Average Energy & Energy Std. Dev. & Average Time (s) \\
+        \hline
+        10   & 4.00     & 0.00  & 0.002 \\
+        \hline
+        20   & 12.60    & 0.55  & 0.007 \\
+        \hline
+        30   & 22.00    & 0.00  & 0.020 \\
+        \hline
+        40   & 27.60    & 0.55  & 0.031 \\
+        \hline
+        50   & 27.20    & 0.84  & 0.049 \\
+        \hline
+        75   & 51.00    & 3.54  & 0.141 \\
+        \hline
+        100  & 57.80    & 0.84  & 0.223 \\
+        \hline
+        150  & 95.60    & 2.07  & 0.515 \\
+        \hline
+        200  & 136.40   & 3.85  & 1.182 \\
+        \hline
+        300  & 220.80   & 6.02  & 3.921 \\
+        \hline
+        500  & 369.00   & 8.63  & 14.671 \\
+        \hline
+        750  & 562.80   & 12.21 & 51.061 \\
+        \hline
+        1000 & 777.20   & 15.93 & 124.628 \\
+        \hline
+        1500 & 1232.60  & 25.24 & 432.214 \\
+        \hline
+    \end{tabular}
+    \caption{Average results and energy standard deviation of GRASP with $\alpha=0.1$ over five executions.}
+    \label{tab:grasp_results}
+\end{table}
+
+The results show that GRASP provides consistent solutions in the five executions, especially for smaller instances. However, the deviation increases with the problem size, which it may indicate that the algorithm becomes less stable for larger instances.
+
 
 \end{document}

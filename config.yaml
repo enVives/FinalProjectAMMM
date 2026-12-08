@@ -1,7 +1,7 @@
 inputData: "InstanceGeneration/instances/instance.13.dat"
 solutionFile: "project.3.sol"
 solver: "Greedy" #Options: Greedy and GRASP
-localSearch: false
-iterations: 100 
-seed: 42
-alpha: 0.5 # for GRASP
+localSearch: True
+iterations: 20 
+seeds : [101, 202, 303, 404, 505]
+alpha: 0.1 # for GRASP

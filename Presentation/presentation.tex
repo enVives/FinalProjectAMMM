@@ -46,7 +46,6 @@
 \textbf{Decision variables:}
 \begin{itemize}
     \item $s_n \in \{0,1\}$: Binary variable that equals 1 if the machine is ON during period $n$, and 0 otherwise.
-    \item $y_n \in \{0,1\}$: Binary variable that equals 1 if the machine switches from OFF to ON during period $n$, and 0 otherwise.
 \end{itemize}
 
 \vspace{0.2cm}
@@ -74,17 +73,14 @@
 \text{s.t.}\quad
 &z\geq \sum_{n=1}^{N} E_n s_n \\
 &\sum_{n=1}^{N}P_n s_n\geq T \\
-&\sum_{j=n}^{n+L-1}s_j\geq Ly_n
-&&n=1,\ldots,N-L+1\\
 &\sum_{j=n}^{n+U}s_j\leq U
 &&n=1,\ldots,N-U\\
-&s_n\leq s_{n-1}
-&&n=1,\ldots,N\\
-&y_n\geq s_n-s_{n-1}
-&&n=1,\ldots,N\\
+&\sum_{j=n}^{n+L-1}s_j\geq L(s_n-s_{n-1})
+&&n=1,\ldots,N-L+1\\
 &s_0=s_{N+1}=0\\
-&s_n,y_n\in\{0,1\}
-&&n=1,\ldots,N
+&s_n\in{0,1}
+&&n=0,\ldots,N+1\\
+&z\geq 0
 \end{align*}
 
 \end{frame}
@@ -222,6 +218,7 @@ Instance & $N$ & $T$ factor\\
 10 & 500  & 0.5\\
 11 & 750  & 0.5\\
 12 & 1000 & 0.5\\
+13 & 1500 & 0.5\\
 \bottomrule
 \end{tabular}
 
@@ -235,31 +232,128 @@ $L=2$ and $U=5$ for all instances.
 
 
 
-\begin{frame}{Part C | Tuning the construction phase}
-\small Six instances ($N=100,200,300$), five repetitions per value; no Local Search. 570 verified constructions.
-\begin{columns}[T]
-\column{.49\textwidth}\centering\includegraphics[width=\linewidth,height=.47\textheight,keepaspectratio]{figures/coarse.png}
-\column{.49\textwidth}\centering\includegraphics[width=\linewidth,height=.47\textheight,keepaspectratio]{figures/fine.png}
-\end{columns}
-\[D_{\rm tune}=100\frac{E-E_{\rm best}}{E_{\rm best}}\qquad\boxed{\alpha=0.002}\]
-\small Lowest fine-grid mean excess: 1.14\%. Separate reference per instance and sweep.
-\end{frame}
-\begin{frame}[shrink=10]{Part D | Performance comparison}
-\small Same hardware and instances; Greedy/LS once; GRASP mean of 3 runs, 10 iterations each ($\alpha=.002$). Warm heuristic times, checker excluded.
-\begin{columns}[T]
-\column{.50\textwidth}\centering\includegraphics[width=\linewidth,height=.47\textheight,keepaspectratio]{figures/time_vs_N.png}
-\column{.50\textwidth}\centering\includegraphics[width=\linewidth,height=.47\textheight,keepaspectratio]{figures/quality_vs_N.png}
-\end{columns}
-\[D_H=100\frac{E_H-E_C}{E_C}\qquad\text{Speedup}=t_C/t_H\]
-\small CPLEX logs display 0.01\% gap near termination; deviations are relative to its incumbent, not exact optimality gaps.
-\end{frame}
-\begin{frame}[shrink=5]{Conclusions | Largest instance: 192,000 periods}
-\begin{center}\begin{tabular}{lrrr}\toprule Method&Energy&Time (s)&Deviation\\\midrule CPLEX&4,426,323&1,270.15&0\%\\Greedy&4,562,259&0.839&3.07\%\\\textbf{Greedy+LS}&\textbf{4,538,232}&\textbf{2.509}&\textbf{2.53\%}\\GRASP (mean)&4,544,567&20.639&2.67\%\\\bottomrule\end{tabular}\end{center}
+\begin{frame}[shrink=6]{Part C | Tuning the GRASP parameter}
+\small
+
+\begin{columns}[T,onlytextwidth]
+
+\column{0.47\textwidth}
+
+\textbf{Objective}
+
+Identify the $\alpha$ value providing the best trade-off between solution quality and computational time.
+
+\vspace{0.2cm}
+
+\textbf{Setup}
 \begin{itemize}
-\item Greedy+LS: best tested heuristic quality, $506\times$ faster than CPLEX at largest size.
-\item GRASP did not beat deterministic LS under this tuning and budget.
-\item 3 CPLEX and 15 heuristic final solutions passed checker; separate run-separation check.
-\item Limitations: one instance per size, limited stochastic repetitions, hardware-specific timings.
+\item $\alpha=0.1,\ldots,1.0$, in increments of 0.1.
+\item Two instance sizes: $N=500$ and $N=1000$.
+\item 20 iterations per execution.
+\item Average energy, best energy and average time recorded.
 \end{itemize}
+
+\vspace{0.15cm}
+
+\textbf{Conclusions}
+\begin{itemize}
+\item $\alpha=0.1$ achieves the lowest average and best energy for both instances.
+\item It also provides the lowest computational time:
+\begin{itemize}
+\item $15.179$ s for $N=500$.
+\item $124.001$ s for $N=1000$.
+\end{itemize}
+\end{itemize}
+
+\vspace{0.15cm}
+
+\centering
+\boxed{\alpha=0.1}
+\
+\scriptsize Was selecet for the comparison between heuristics.
+
+\column{0.53\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{tunning.png}
+
+\end{columns}
 \end{frame}
+
+
+
+\begin{frame}[shrink=8]{Part D | Performance comparison}
+\small
+
+\begin{columns}[T,onlytextwidth]
+
+\column{0.47\textwidth}
+
+\textbf{Setup}
+\begin{itemize}
+\item Three heuristic algorithms:
+\begin{itemize}
+\item Greedy
+\item Greedy + Local Search
+\item GRASP ($\alpha=0.1$)
+\end{itemize}
+\item Instance sizes from $N=10$ to $N=1500$.
+\item Compared average energy consumption and average execution time.
+\end{itemize}
+
+\vspace{0.2cm}
+
+\textbf{Conclusions}
+\begin{itemize}
+\item Greedy and Greedy + LS achieve the lowest energy consumption.
+\item Both algorithms maintain very short execution times.
+\item GRASP performs worse in both metrics, particularly as the instance size increases.
+\end{itemize}
+
+\vspace{0.2cm}
+
+\column{0.53\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{comparison.png}
+
+\end{columns}
+\end{frame}
+
+
+\begin{frame}[shrink=8]{Conclusions | Gap comparison with CPLEX}
+\small
+
+\begin{columns}[T,onlytextwidth]
+
+\column{0.47\textwidth}
+
+\textbf{Experimental scope}
+\begin{itemize}
+\item Comparison between heuristic solutions and CPLEX.
+\item Instances with sizes up to $N=300$.
+\item Larger instances could not be solved with CPLEX using our available setup.
+\end{itemize}
+
+\vspace{0.2cm}
+
+\textbf{Main findings}
+\begin{itemize}
+\item \textbf{Greedy:} obtains solutions close to CPLEX, with a maximum gap of only 3.85%.
+\item \textbf{Greedy + LS:} performs equally or better, matching CPLEX in several instances.
+\item \textbf{GRASP:} presents significantly larger gaps, particularly for instances with more than 50 periods.
+\end{itemize}
+
+\vspace{0.2cm}
+
+\textbf{Conclusion}
+
+Greedy and Greedy + LS provide the most competitive solutions, while GRASP shows a larger deviation from the CPLEX reference.
+
+\column{0.53\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{gaps.png}
+
+\end{columns}
+\end{frame}
+
+
 \end{document}
